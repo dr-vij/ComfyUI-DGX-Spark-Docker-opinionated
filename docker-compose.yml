@@ -40,7 +40,9 @@ services:
       PIP_CONSTRAINT: /workspace/constraints.txt
       YOLO_CONFIG_DIR: /workspace/cache/ultralytics
       COMFY_PORT: ${COMFY_PORT:-8188}
-      COMFY_CMDLINE_EXTRA: ${COMFY_CMDLINE_EXTRA:---bf16-unet --bf16-text-enc --use-sage-attention}
+#     local_web_sso=false: browser SSO only works when opened at localhost/127.0.0.1;
+#     over LAN (spark-ae29.local) it breaks the account panel ("We couldn't reach your account")
+      COMFY_CMDLINE_EXTRA: ${COMFY_CMDLINE_EXTRA:---bf16-unet --bf16-text-enc --use-sage-attention --feature-flag local_web_sso=false}
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:${COMFY_PORT:-8188}/ || exit 1"]
       interval: 30s
