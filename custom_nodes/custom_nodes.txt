@@ -25,12 +25,13 @@ https://github.com/kijai/ComfyUI-KJNodes.git
 
 # Remove background
 https://github.com/1038lab/ComfyUI-RMBG.git
-как
 # ComfyUI Manager - recommended for managing custom nodes via GUI
 https://github.com/ltdrdata/ComfyUI-Manager.git
 
+# SAM3 segmentation (upstream; our dr-vij/ComfyUI-SAM3-DGX-Spark fork is obsolete)
+https://github.com/PozzettiAndrea/ComfyUI-SAM3.git
+
 # Dr.ViJ (me)
-https://github.com/dr-vij/ComfyUI-SAM3-DGX-Spark.git
 https://github.com/dr-vij/ComfyUI-DrViJ.git
 
 # need this for cool ltx 2.3 workflows.

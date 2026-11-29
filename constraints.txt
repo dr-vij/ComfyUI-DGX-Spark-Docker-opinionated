@@ -1,3 +1,6 @@
 torch==2.10.0+cu130
 torchvision==0.25.0+cu130
 torchaudio==2.10.0+cu130
+# albumentations 2.0.8 needs exactly albucore 0.0.24; albumentationsx is filtered out in entrypoint.sh
+albumentations==2.0.8
+albucore==0.0.24

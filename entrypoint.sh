@@ -104,6 +104,37 @@ fi
 python -m pip install -r /workspace/ComfyUI/requirements.txt
 
 
+# Packages that must never be installed from custom node requirements.
+# albumentationsx is a fork that ships the same `albumentations` module as the
+# original package but pins albucore==0.2.18, while albumentations 2.0.8
+# (needed by AdvancedLivePortrait and transparent-background/RMBG) pins
+# albucore==0.0.24. Both writing into one module dir broke each other, so we
+# keep only albumentations (pinned in constraints.txt).
+SKIP_REQ_PACKAGES="albumentationsx"
+
+# One-time cleanup of an already-installed albumentationsx: removing it
+# deletes the shared `albumentations/` files, so restore the original package.
+if python -m pip show albumentationsx >/dev/null 2>&1; then
+    echo "Removing conflicting albumentationsx..."
+    python -m pip uninstall -y albumentationsx
+    python -m pip install --force-reinstall --no-deps albumentations albucore
+fi
+
+# Install a node's requirements.txt, dropping packages from SKIP_REQ_PACKAGES.
+install_node_requirements() {
+    local req="$1/requirements.txt"
+    [ -f "$req" ] || return 0
+    local skip_re="^[[:space:]]*(${SKIP_REQ_PACKAGES// /|})([[:space:]]*([<>=!~;\[#]|$))"
+    if grep -qiE "$skip_re" "$req"; then
+        # Filtered copy stays in the node dir so relative -r/-e paths still resolve.
+        local filtered="$1/.requirements.filtered.txt"
+        grep -viE "$skip_re" "$req" > "$filtered"
+        python -m pip install -r "$filtered"
+    else
+        python -m pip install -r "$req"
+    fi
+}
+
 # Clone custom nodes from list
 cd /workspace/ComfyUI/custom_nodes || exit
 while IFS= read -r repo || [ -n "$repo" ]; do
@@ -117,7 +148,7 @@ while IFS= read -r repo || [ -n "$repo" ]; do
         git pull
         cd ..
     fi
-    [ -f "$dir/requirements.txt" ] && python -m pip install -r "$dir/requirements.txt"
+    install_node_requirements "$dir"
 done < /workspace/ComfyUI/custom_nodes/custom_nodes.txt
 
 # Run ComfyUI
