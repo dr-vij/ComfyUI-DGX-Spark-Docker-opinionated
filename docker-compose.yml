@@ -54,3 +54,39 @@ services:
     working_dir: /workspace
     tty: true
     stdin_open: true
+
+# Official Comfy MCP server (comfy-mcp) over Streamable HTTP, for Claude & co. on the LAN.
+# Endpoint: http://<this-host>:${MCP_PORT:-8189}/mcp  (Authorization: Bearer $MCP_HTTP_TOKEN)
+  comfy-mcp:
+    build: ./mcp
+    container_name: comfy-mcp
+    restart: unless-stopped
+    user: "${UID}:${GID}"
+    depends_on:
+      - comfy
+    ports:
+      - "${MCP_PORT:-8189}:8080"
+    volumes:
+#     HOME of the MCP container: comfy-cli config/cache, job state, fetched outputs
+      - ./mcp_data:/data
+#     Same tree ComfyUI sees, read-only: the MCP may inspect and collect outputs,
+#     but can never update ComfyUI, install nodes or touch models from here.
+      - ./ComfyUI:/workspace/ComfyUI:ro
+      - ./custom_nodes:/workspace/ComfyUI/custom_nodes:ro
+      - ../ComfyData/models:/workspace/ComfyUI/models:ro
+      - ../ComfyData/input:/workspace/ComfyUI/input:ro
+      - ../ComfyData/output:/workspace/ComfyUI/output:ro
+#     saved workflows: /workspace/ComfyUI/user/default/workflows/*.json
+      - ../ComfyData/user:/workspace/ComfyUI/user:ro
+    environment:
+      MCP_HTTP_TOKEN: ${MCP_HTTP_TOKEN:-}
+#     Comfy credential for partner (paid API) nodes submitted through MCP
+      COMFY_API_KEY: ${COMFY_API_KEY:-}
+      COMFY_UPSTREAM: comfy:${COMFY_PORT:-8188}
+      COMFY_WORKSPACE: /workspace/ComfyUI
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

@@ -15,6 +15,9 @@ pip_cache/*
 ultralytics_cache/*
 !ultralytics_cache/.gitkeep
 
+mcp_data/*
+!mcp_data/.gitkeep
+
 custom_nodes/*
 !custom_nodes/.gitkeep
 !custom_nodes/custom_nodes.txt

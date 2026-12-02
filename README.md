@@ -191,6 +191,48 @@ Priority:
 
 The `../ComfyData/*` folders are mounted one level above the repo so user data (models, input/output, etc.) does not live in git and is not lost to accidental cleanup.
 
+## MCP Server (Claude and other agents)
+
+The `comfy-mcp` service runs the official [Comfy MCP](https://github.com/Comfy-Org/comfy-mcp) server next to ComfyUI and exposes it over Streamable HTTP, so agents on any machine in the LAN can drive this ComfyUI.
+
+Upstream `comfy-mcp` is stdio-only; `mcp/serve.py` reuses its server object and serves it over HTTP with a bearer token. It lives in its own small image (`mcp/Dockerfile`), separate from the CUDA image.
+
+### Setup
+
+1. Set a token in `.env` (the service refuses to start without one):
+
+   ```dotenv
+   MCP_HTTP_TOKEN=<output of: openssl rand -hex 32>
+   #MCP_PORT=8189
+   ```
+
+2. Start it:
+
+   ```bash
+   docker compose up -d --build comfy-mcp
+   ```
+
+3. Connect Claude Code on any machine in the network:
+
+   ```bash
+   claude mcp add --transport http --scope user comfy http://<host-or-ip>:8189/mcp \
+     --header "Authorization: Bearer <MCP_HTTP_TOKEN>"
+   ```
+
+### Notes for remote clients
+
+- File paths in tool arguments (`workflow_path`, `out_dir`) are paths **inside the MCP container**, not on the client. `/data` (`./mcp_data` on the host) is the writable scratch area.
+- `put_file(name, content, is_base64)` is our addition to the upstream tool set: it writes a client-side workflow JSON or input image into `/data/work`, so it can be passed to `run_workflow` / `upload_file`.
+- Workflows saved in the ComfyUI web UI are readable at `/workspace/ComfyUI/user/default/workflows/`.
+- To get results onto the client, call `fetch_outputs(prompt_id, out_dir="/data/out", inline_images=True)` — images come back inline. Videos are path-only; pick them up from `../ComfyData/output` or the ComfyUI web UI.
+- The ComfyUI tree is mounted read-only, so lifecycle tools (`update_comfyui`, `install_node`, `download_model`, `launch/stop/restart_comfyui`) do not work from MCP by design. Manage nodes and models through `custom_nodes.txt` and the `comfy` service as usual.
+- Partner (paid API) nodes work: `COMFY_API_KEY` from `.env` is passed to this service. Anyone holding `MCP_HTTP_TOKEN` can therefore spend your Comfy credits; upstream still requires the agent to pass `confirm_spend=True` on such runs.
+- Traffic is plain HTTP: the token is only as private as your LAN.
+
+### Updating comfy-mcp
+
+Bump `COMFY_MCP_VERSION` / `COMFY_CLI_VERSION` in `mcp/Dockerfile`, re-check `mcp/serve.py` (it uses comfy-mcp internals), then `docker compose up -d --build comfy-mcp`.
+
 ## Adding Models
 
 Place models in the appropriate subdirectories of `../ComfyData/models/`:
