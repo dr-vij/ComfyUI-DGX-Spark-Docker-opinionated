@@ -4,3 +4,5 @@ torchaudio==2.10.0+cu130
 # albumentations 2.0.8 needs exactly albucore 0.0.24; albumentationsx is filtered out in entrypoint.sh
 albumentations==2.0.8
 albucore==0.0.24
+# Official aarch64 CUDA 13 wheel from PyPI; CPU `onnxruntime` pulled by node requirements is removed in entrypoint.sh
+onnxruntime-gpu==1.32.0

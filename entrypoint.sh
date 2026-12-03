@@ -65,10 +65,6 @@ for src in /opt/flash-attn/*.whl; do
     [ -e "$src" ] || continue
     sync_wheel "$src" "flash-attn"
 done
-for src in /opt/onnxruntime/onnxruntime_gpu-*.whl; do
-    [ -e "$src" ] || continue
-    sync_wheel "$src" "onnxruntime"
-done
 for src in /opt/decord/*.whl; do
     [ -e "$src" ] || continue
     sync_wheel "$src" "decord"
@@ -78,16 +74,16 @@ for src in /opt/sageattention/sageattention-*.whl; do
     sync_wheel "$src" "sageattention"
 done
 prune_wheels /opt/flash-attn flash-attn
-prune_wheels /opt/onnxruntime onnxruntime
 prune_wheels /opt/decord decord
 prune_wheels /opt/sageattention sageattention
 # Install FlashAttention from pre-built wheel (built in Docker image for CUDA 13.0)
 echo "Installing flash-attn from pre-built wheel..."
 python -m pip install /opt/flash-attn/*.whl
 
-# Install onnxruntime-gpu from pre-built wheel (built in Docker image for CUDA 13.0)
-echo "Installing onnxruntime-gpu from pre-built wheel..."
-python -m pip install /opt/onnxruntime/onnxruntime_gpu-*.whl
+# Install onnxruntime-gpu from PyPI: official aarch64 wheels are built for CUDA 13
+# with sm_120 kernels (run on GB10 / sm_121). Version is pinned in constraints.txt.
+echo "Installing onnxruntime-gpu..."
+python -m pip install onnxruntime-gpu
 
 # Install decord from pre-built wheel (built in Docker image, no PyPI wheel for Python 3.12)
 echo "Installing decord from pre-built wheel..."
@@ -150,6 +146,38 @@ while IFS= read -r repo || [ -n "$repo" ]; do
     fi
     install_node_requirements "$dir"
 done < /workspace/ComfyUI/custom_nodes/custom_nodes.txt
+
+# Finalize onnxruntime-gpu AFTER all node requirements.
+# Some nodes (ComfyUI-Easy-Use, ComfyUI-RMBG) list plain
+# `onnxruntime` (CPU build). Both packages write into the same site-packages/onnxruntime/
+# directory, so the CPU build silently overwrites the CUDA provider and ONNX nodes fall
+# back to CPUExecutionProvider. Remove the CPU package and force-reinstall the GPU one.
+# The check builds a real session (Conv -> cuDNN): get_available_providers() alone
+# lists CUDA even when its libraries fail to load.
+ort_cuda_ok() {
+    python - 2>/dev/null <<'EOF'
+import sys, numpy as np, onnxruntime as ort
+from onnx import helper, numpy_helper, TensorProto
+w = numpy_helper.from_array(np.ones((4, 3, 3, 3), np.float32), "w")
+g = helper.make_graph([helper.make_node("Conv", ["x", "w"], ["y"])], "g",
+                      [helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 3, 8, 8])],
+                      [helper.make_tensor_value_info("y", TensorProto.FLOAT, None)], [w])
+m = helper.make_model(g, opset_imports=[helper.make_opsetid("", 17)]); m.ir_version = 9
+s = ort.InferenceSession(m.SerializeToString(), providers=["CUDAExecutionProvider"])
+s.run(None, {"x": np.ones((1, 3, 8, 8), np.float32)})
+sys.exit(0 if s.get_providers()[0] == "CUDAExecutionProvider" else 1)
+EOF
+}
+if python -m pip show onnxruntime >/dev/null 2>&1 || ! ort_cuda_ok; then
+    echo "Finalizing onnxruntime-gpu after node requirements..."
+    python -m pip uninstall -y onnxruntime >/dev/null 2>&1 || true
+    python -m pip install --no-deps --force-reinstall onnxruntime-gpu
+fi
+if ort_cuda_ok; then
+    echo "onnxruntime: CUDAExecutionProvider OK"
+else
+    echo "WARNING: onnxruntime CUDAExecutionProvider is not working, ONNX nodes will run on CPU"
+fi
 
 # Run ComfyUI
 COMFY_ARGS=(

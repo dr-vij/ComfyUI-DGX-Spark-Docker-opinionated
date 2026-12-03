@@ -16,7 +16,7 @@ This project provides a ready-to-use Docker infrastructure for running ComfyUI �
 
 - **CUDA 13.0** — base image `nvcr.io/nvidia/cuda:13.0.2-devel-ubuntu24.04`
 - **Python 3.12** — modern Python version from Ubuntu 24.04
-- **onnxruntime-gpu** — built from source for CUDA 13.0 compatibility
+- **onnxruntime-gpu** — official PyPI aarch64 wheel (CUDA 13), CPU `onnxruntime` from node requirements is replaced at startup
 - **Automatic dependency management** — installation and updates on each startup
 - **Custom nodes support** — automatic cloning and updating from a list
 - **Persistent storage** — models, caches, and data are preserved between restarts
@@ -27,7 +27,7 @@ This project provides a ready-to-use Docker infrastructure for running ComfyUI �
 The most important part is the custom wheels built inside the Docker image. Currently:
 
 - **flash-attn** — installed from a pre-built wheel inside the image
-- **onnxruntime-gpu** — built for CUDA 13.0
+- **sageattention** and **decord** — built inside the image for CUDA 13.0 / sm_121
 
 If you do not want to rebuild, you can use the ready wheels from `SelfBuiltWheels/` (the container backs up built wheels there).
 
@@ -81,7 +81,7 @@ mkdir -p ../ComfyData/{models,user,input,output}
 docker compose build
 ```
 
-> ⚠️ **Note:** The first build may take a significant amount of time (30+ minutes) as onnxruntime-gpu is compiled from source. Pre-built wheels for DGX Spark are planned for the future to speed up this process.
+> ⚠️ **Note:** The first build may take a significant amount of time (30+ minutes) as flash-attn and SageAttention are compiled from source. Pre-built wheels for DGX Spark are planned for the future to speed up this process.
 
 ### 5. Start
 

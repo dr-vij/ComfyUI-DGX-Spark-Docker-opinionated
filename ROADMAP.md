@@ -11,7 +11,7 @@ torch==2.10.0+cu130
 When staying on this version, remember to rebuild ABI-sensitive wheels after major dependency updates:
 
 - [ ] `flash-attn3`
-- [ ] `onnxruntime-gpu`
+- [ ] `sageattention`
 - [ ] `decord`
 - [ ] Refresh `SelfBuiltWheels/` with rebuilt artifacts
 - [ ] Rebuild image: `docker compose build --no-cache`
@@ -19,7 +19,7 @@ When staying on this version, remember to rebuild ABI-sensitive wheels after maj
 ## Quick Commands
 
 ```bash
-# Rebuild/export flash-attn3 + onnxruntime wheels
+# Rebuild/export flash-attn3 wheels
 ./DGX-Spark-WheelsBuilder/export_wheels.sh
 
 # Rebuild full image (also refreshes image-built wheels like decord)
